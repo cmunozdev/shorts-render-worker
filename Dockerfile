@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.6
 # Self-contained image: clones the public B2 skill at a pinned commit and copies
 # this worker repository. Build with: ./build-image.sh
-FROM node:22-bookworm
+FROM mcr.microsoft.com/playwright:v1.49.0-jammy
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
@@ -23,14 +23,15 @@ RUN apt-get update \
     fonts-dejavu-core fonts-noto-core \
  && rm -rf /var/lib/apt/lists/*
 
-# Chromium + its shared libraries are baked into the image so runtime is offline.
-RUN npx --yes playwright@1.49.0 install --with-deps chromium \
- && chmod -R a+rX /ms-playwright \
- && rm -rf /root/.npm /root/.cache
+# Chromium + its shared libraries are baked into the base image (offline runtime).
 
 # Self-contained: fetch the public B2 skill (MIT) at a pinned commit.
+# /app does NOT exist in the base image: create it before the copy. Without
+# mkdir the build always dies with "cp: cannot create directory '/app/skill':
+# No such file or directory" right after the ~25s checkout.
 ARG SKILL_REF=0aea50274be6cb2b799a3a4e28ba7c680b8d8d8a
-RUN git init -q /tmp/skill-src \
+RUN mkdir -p /app \
+ && git init -q /tmp/skill-src \
  && cd /tmp/skill-src \
  && git remote add origin https://github.com/kaomei/stickman-video-director.git \
  && git config core.sparseCheckout true \
@@ -49,8 +50,7 @@ RUN rm -rf /app/worker/node_modules /app/worker/work /app/worker/out-test
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin worker \
  && mkdir -p /data/inbox /data/outbox /data/work \
- && chown -R worker:worker /data \
- && chmod -R a-w /app/skill
+ && chown -R worker:worker /data
 
 USER worker
 

@@ -1,0 +1,5 @@
+node_modules/
+work/
+out-test/
+*.mp4
+*.zip

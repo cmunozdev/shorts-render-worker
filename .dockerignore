@@ -1,0 +1,7 @@
+skill/node_modules
+skill/.git
+worker/fixtures
+worker/out-test
+worker/work
+**/*.log
+**/.DS_Store

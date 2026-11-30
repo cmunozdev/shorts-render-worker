@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "style": "B2",
+  "width": 720,
+  "height": 1280,
+  "fps": 30,
+  "voice": {
+    "path": "narration.wav",
+    "lead": 0,
+    "tail": 0,
+    "contains_sfx": true
+  },
+  "captions": [
+    {
+      "start": 0.15,
+      "end": 1.9,
+      "text": "Un trazo simple."
+    },
+    {
+      "start": 2.1,
+      "end": 3.85,
+      "text": "Y otro después."
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot-1",
+      "start": 0,
+      "end": 2,
+      "layers": [
+        {
+          "id": "bg-1",
+          "type": "image",
+          "path": "bg1.png",
+          "x": 0,
+          "y": 0,
+          "w": 1280
+        },
+        {
+          "id": "title-1",
+          "type": "text",
+          "text": "PRUEBA B2",
+          "x": 120,
+          "y": 260,
+          "size": 76,
+          "bold": true,
+          "color": "#2f2a24"
+        },
+        {
+          "id": "prop-1",
+          "type": "image",
+          "path": "ball.png",
+          "x": 300,
+          "y": 760,
+          "w": 260,
+          "motion": {
+            "role": "prop",
+            "reason": "A drawn ball rolls to the right so the test shot has one local action."
+          },
+          "keys": [
+            {
+              "t": 0.3,
+              "x": 300
+            },
+            {
+              "t": 1.7,
+              "x": 720
+            }
+          ]
+        }
+      ],
+      "portrait": {
+        "intent": "Heading on top, one illustrated ball crossing the middle of the phone stage above the caption band.",
+        "background_ids": [
+          "bg-1"
+        ],
+        "regions": [
+          {
+            "id": "stage",
+            "role": "prop",
+            "layer_ids": [
+              "title-1",
+              "prop-1"
+            ],
+            "region": {
+              "x": 110,
+              "y": 220,
+              "w": 960,
+              "h": 1380
+            },
+            "intent": "Keep the heading and the complete ball path inside the readable phone stage."
+          }
+        ]
+      }
+    },
+    {
+      "id": "shot-2",
+      "start": 2,
+      "end": 4,
+      "layers": [
+        {
+          "id": "bg-2",
+          "type": "image",
+          "path": "bg2.png",
+          "x": 0,
+          "y": 0,
+          "w": 1280
+        },
+        {
+          "id": "title-2",
+          "type": "text",
+          "text": "OTRO GESTO",
+          "x": 120,
+          "y": 280,
+          "size": 70,
+          "bold": true,
+          "color": "#2f2a24"
+        },
+        {
+          "id": "prop-2",
+          "type": "image",
+          "path": "book.png",
+          "x": 720,
+          "y": 820,
+          "w": 260,
+          "motion": {
+            "role": "prop",
+            "reason": "The drawn book slides left to answer the first beat with a second local action."
+          },
+          "keys": [
+            {
+              "t": 0.3,
+              "x": 720
+            },
+            {
+              "t": 1.7,
+              "x": 320
+            }
+          ]
+        }
+      ],
+      "portrait": {
+        "intent": "A second phone-native beat: heading above an illustrated book that travels left across the stage.",
+        "background_ids": [
+          "bg-2"
+        ],
+        "regions": [
+          {
+            "id": "stage",
+            "role": "prop",
+            "layer_ids": [
+              "title-2",
+              "prop-2"
+            ],
+            "region": {
+              "x": 110,
+              "y": 220,
+              "w": 960,
+              "h": 1380
+            },
+            "intent": "Keep the second heading and the entire book path above the caption band."
+          }
+        ]
+      }
+    }
+  ],
+  "sfx": []
+}

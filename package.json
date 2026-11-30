@@ -1,0 +1,15 @@
+{
+  "name": "stickman-render-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Volume-driven, frame-parallel render worker for the directing-stickman-videos B2 skill",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "doctor": "node worker.mjs doctor",
+    "render": "node worker.mjs render",
+    "loop": "node worker.mjs loop"
+  }
+}

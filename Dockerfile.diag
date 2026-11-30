@@ -1,17 +1,3 @@
 FROM mcr.microsoft.com/playwright:v1.49.0-jammy
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates git \
-    fonts-dejavu-core fonts-noto-core \
- && rm -rf /var/lib/apt/lists/*
-ARG SKILL_REF=0aea50274be6cb2b799a3a4e28ba7c680b8d8d8a
-RUN git init -q /tmp/skill-src \
- && cd /tmp/skill-src \
- && git remote add origin https://github.com/kaomei/stickman-video-director.git \
- && git config core.sparseCheckout true \
- && echo "skills/" > .git/info/sparse-checkout \
- && git fetch --depth 1 --filter=blob:none origin "$SKILL_REF" \
- && git checkout -q FETCH_HEAD \
- && cp -r skills/directing-stickman-videos /app/skill \
- && rm -rf /tmp/skill-src
+RUN dd if=/dev/zero of=/tmp/fill bs=1M count=2048 status=none && ls -l /tmp/fill && rm -f /tmp/fill
 CMD ["sleep","infinity"]

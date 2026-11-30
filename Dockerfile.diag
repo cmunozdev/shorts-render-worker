@@ -1,2 +1,7 @@
 FROM mcr.microsoft.com/playwright:v1.49.0-jammy
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates git \
+    fonts-dejavu-core fonts-noto-core \
+ && rm -rf /var/lib/apt/lists/*
 CMD ["sleep","infinity"]

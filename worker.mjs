@@ -451,8 +451,10 @@ function usage() {
   node worker.mjs doctor [--skill DIR]
   node worker.mjs render <project-dir|project.json> --out <dir> [--workers K] [--resume] [--crf 20] [--preset fast] [--skill DIR]
   node worker.mjs loop [--interval 10] [--once] [--workers K] [--resume] [--crf 20] [--preset fast] [--skill DIR]
+  node worker.mjs serve [--port 8787] [--jobs 3] [--workers-per-job K] [--preset fast] [--skill DIR]
 
 Volumes (loop): INBOX_DIR, OUTBOX_DIR, WORK_DIR (defaults ./inbox ./outbox ./work)
+Serve: RENDER_TOKEN (required), JOBS=3, WORKERS_PER_JOB, MAX_UPLOAD_MB=512
 Tuning: WORKERS (default min(8, cores-2)), RESUME=1, CRF=20, PRESET=fast, THREADS, SKILL_ROOT, FFMPEG, FFPROBE`);
 }
 

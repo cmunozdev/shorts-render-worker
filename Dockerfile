@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1.6
 # Build context is prepared by build-image.sh: it contains ./skill and ./worker.
-FROM node:22-bookworm
+# Official Playwright image: Chromium + all its OS libraries are baked in,
+# which removes the flakiest build step (apt + browser download).
+FROM mcr.microsoft.com/playwright:v1.49.0-jammy
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
@@ -10,18 +12,17 @@ ENV DEBIAN_FRONTEND=noninteractive \
     OUTBOX_DIR=/data/outbox \
     WORK_DIR=/data/work \
     WORKERS=8 \
+    WORKERS_PER_JOB=0 \
+    JOBS=3 \
+    PORT=8787 \
     RESUME=0 \
     CRF=20 \
     PRESET=fast
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates git fonts-dejavu-core \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates git \
+    fonts-dejavu-core fonts-noto-core \
  && rm -rf /var/lib/apt/lists/*
-
-# Chromium + its shared libraries are baked into the image so runtime is offline.
-RUN npx --yes playwright@1.49.0 install --with-deps chromium \
- && chmod -R a+rX /ms-playwright \
- && rm -rf /root/.npm /root/.cache
 
 # Self-contained: fetch the B2 skill (MIT, public) with a sparse clone.
 RUN git clone --depth 1 --filter=blob:none --sparse \
@@ -52,4 +53,4 @@ HEALTHCHECK --interval=5m --timeout=30s --start-period=20s \
   CMD node /app/worker/worker.mjs doctor >/dev/null 2>&1 || exit 1
 
 ENTRYPOINT ["node", "/app/worker/worker.mjs"]
-CMD ["loop", "--interval", "10"]
+CMD ["serve", "--port", "8787"]

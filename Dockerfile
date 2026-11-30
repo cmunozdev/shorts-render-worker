@@ -15,7 +15,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PRESET=fast
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates fonts-dejavu-core \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates git fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
 # Chromium + its shared libraries are baked into the image so runtime is offline.
@@ -23,12 +23,20 @@ RUN npx --yes playwright@1.49.0 install --with-deps chromium \
  && chmod -R a+rX /ms-playwright \
  && rm -rf /root/.npm /root/.cache
 
-WORKDIR /app/skill
-COPY skill/package.json skill/package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Self-contained: fetch the B2 skill (MIT, public) with a sparse clone.
+RUN git clone --depth 1 --filter=blob:none --sparse \
+      https://github.com/kaomei/stickman-video-director.git /tmp/skill-src \
+ && cd /tmp/skill-src \
+ && git sparse-checkout set skills \
+ && cp -r skills/directing-stickman-videos /app/skill \
+ && rm -rf /tmp/skill-src
 
-COPY skill/ /app/skill/
-COPY worker/ /app/worker/
+WORKDIR /app/skill
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+
+# Worker code lives at the root of this repository.
+COPY . /app/worker/
+RUN rm -rf /app/worker/node_modules /app/worker/work /app/worker/out-test
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin worker \
  && mkdir -p /data/inbox /data/outbox /data/work \

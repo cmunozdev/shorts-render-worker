@@ -269,15 +269,20 @@ async function renderJob({projectFile, outDir, workers, resume, crf, preset, ski
   const log = message => { if (!quiet) console.log(message); };
 
   log(`[worker] ${name}: ${p.width}x${p.height} @ ${p.fps}fps, ${totalFrames} frames (${p.duration.toFixed(3)}s), ${k} chunk process(es)`);
+  onEvent({phase: 'start', frames: totalFrames, workers: k, width: p.width, height: p.height, fps: p.fps, duration: p.duration});
   const chunks = splitFrames(totalFrames, k);
   const chunkResults = new Array(chunks.length);
   const chunkStarted = Date.now();
+  const liveFrames = new Map();
+  let completedFrames = 0;
 
   await Promise.all(chunks.map(async chunk => {
     const target = chunkPath(jobDir, chunk.index, chunk.start, chunk.end);
     const meta = target.replace(/\.mp4$/, '.json');
     if (resume && await checkChunk(target, meta, {fingerprint: p.fingerprint, start: chunk.start, end: chunk.end, preset, crf})) {
       chunkResults[chunk.index] = {...chunk, file: target, ms: 0, reused: true};
+      completedFrames += chunk.frames;
+      onEvent({phase: 'render', chunk: chunk.index, frame: chunk.frames, chunk_total: chunk.frames, frames_done: completedFrames, frames_total: totalFrames, reused: true});
       log(`[chunk ${chunk.index + 1}/${k}] reused ${chunk.start}-${chunk.end - 1}`);
       return;
     }
@@ -286,12 +291,19 @@ async function renderJob({projectFile, outDir, workers, resume, crf, preset, ski
     const chunkRun = await spawnChunk({
       skillRoot, projectFile: fs.realpathSync(file), start: chunk.start, end: chunk.end, out: target, crf, preset, threads: threadsPerChunk,
       onProgress: message => {
+        liveFrames.set(chunk.index, message.frame);
+        let live = 0;
+        for (const value of liveFrames.values()) live += value;
+        onEvent({phase: 'render', chunk: chunk.index, frame: message.frame, chunk_total: message.total, frames_done: completedFrames + live, frames_total: totalFrames});
         const percent = Math.floor((message.frame / Math.max(1, message.total)) * 100);
         if (percent >= lastPercent + 25) { lastPercent = percent; log(`[chunk ${chunk.index + 1}/${k}] ${percent}% (${message.frame}/${message.total})`); }
       },
     });
     const ms = Date.now() - begin;
     const info = videoSummary(target);
+    liveFrames.delete(chunk.index);
+    completedFrames += chunk.frames;
+    onEvent({phase: 'render', chunk: chunk.index, frame: chunk.frames, chunk_total: chunk.frames, frames_done: completedFrames, frames_total: totalFrames, chunk_ms: ms});
     saveJson(meta, {fingerprint: p.fingerprint, start: chunk.start, end: chunk.end, frames: chunk.frames, width: p.width, height: p.height, fps: p.fps, crf, preset, ms, paintMs: chunkRun.done?.paintMs ?? null, writeWaitMs: chunkRun.done?.writeWaitMs ?? null, createdAt: new Date().toISOString()});
     chunkResults[chunk.index] = {...chunk, file: target, ms, reused: false, paintMs: chunkRun.done?.paintMs ?? null, writeWaitMs: chunkRun.done?.writeWaitMs ?? null};
     log(`[chunk ${chunk.index + 1}/${k}] frames ${chunk.start}-${chunk.end - 1} done in ${(ms / 1000).toFixed(2)}s (${info.frames ?? '?'} frames)`);
@@ -299,12 +311,14 @@ async function renderJob({projectFile, outDir, workers, resume, crf, preset, ski
 
   const renderMs = Date.now() - chunkStarted;
   log(`[worker] painting/encoding chunks: ${(renderMs / 1000).toFixed(2)}s`);
+  onEvent({phase: 'concat', frames_done: totalFrames, frames_total: totalFrames, ms: renderMs});
 
   const videoOnly = path.join(jobDir, 'video-only.mp4');
   const concat = concatChunks(chunkResults.map(item => item.file), jobDir, videoOnly, totalFrames, p.fps);
   log(`[worker] concat ${concat.mode}: ${concat.info.frames} frames, ${concat.info.duration?.toFixed(3)}s`);
 
   const final = path.join(jobDir, 'film.mp4');
+  onEvent({phase: 'mux', frames_done: totalFrames, frames_total: totalFrames});
   const hasExtraAudio = Boolean(p.music) || (p.sfx || []).some(item => item.kind === 'file') || (p.ambience || []).length > 0 || (p.dialogue || []).length > 0;
   if (hasExtraAudio) {
     await muxAudio(p, videoOnly, final, core, skillRoot);
@@ -346,6 +360,7 @@ async function renderJob({projectFile, outDir, workers, resume, crf, preset, ski
     finished_at: new Date().toISOString(),
   };
   saveJson(outStatus, status);
+  onEvent({phase: 'complete', frames_done: totalFrames, frames_total: totalFrames, output: outVideo, ms: Date.now() - started});
   log(`[worker] OK ${outVideo} (${(finalInfo.size_bytes / 1024 / 1024).toFixed(2)} MB, ${finalInfo.duration?.toFixed(3)}s, ${finalInfo.frames} frames) in ${((Date.now() - started) / 1000).toFixed(2)}s`);
   if (!quiet) console.log(JSON.stringify(status, null, 2));
   return status;
@@ -462,6 +477,30 @@ async function main() {
     const intervalSeconds = Number(option('--interval', process.env.INTERVAL || 10));
     if (!Number.isFinite(intervalSeconds) || intervalSeconds < 1) throw new Error('--interval must be >= 1 second');
     await loop({intervalSeconds, once: flag('--once'), workers, resume, crf, preset, skillRoot});
+    return;
+  }
+  if (command === 'serve') {
+    const port = Number(option('--port', process.env.PORT || 8787));
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be 1..65535');
+    const jobsLimit = Number(option('--jobs', process.env.JOBS || 3));
+    if (!Number.isInteger(jobsLimit) || jobsLimit < 1) throw new Error('--jobs must be >= 1');
+    const perJob = Number(option('--workers-per-job', process.env.WORKERS_PER_JOB || 0)) || Math.max(1, Math.floor(settings.workers / jobsLimit));
+    const {startServer} = await import('./http-server.mjs');
+    await startServer({
+      port,
+      host: option('--host', process.env.HOST || '0.0.0.0'),
+      workDir: WORK,
+      jobsLimit,
+      workersPerJob: Math.min(perJob, settings.workers),
+      crf,
+      preset,
+      skillRoot,
+      renderJob,
+      collectChecks,
+      token: process.env.RENDER_TOKEN,
+      maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 512),
+      maxUncompressedMb: Number(process.env.MAX_UNCOMPRESSED_MB || 4096),
+    });
     return;
   }
   throw new Error(`Unknown command: ${command}`);

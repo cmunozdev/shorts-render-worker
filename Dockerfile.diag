@@ -1,5 +1,9 @@
 FROM mcr.microsoft.com/playwright:v1.49.0-jammy
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 https://github.com/kaomei/stickman-video-director.git /tmp/s \
- && du -sh /tmp/s && rm -rf /tmp/s
-CMD ["sleep","infinity"]
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+COPY diag.sh /diag.sh
+RUN chmod +x /diag.sh && (timeout 240 bash /diag.sh || echo "SCRIPT_TIMEOUT_OR_ERROR=$?" >> /diag.txt); \
+    echo "BUILD_STEP_DONE=1" >> /diag.txt
+EXPOSE 8787
+CMD ["node","-e","const f=require('fs');const h=require('http');h.createServer((q,s)=>{try{s.writeHead(200,{'content-type':'text/plain'});s.end(f.readFileSync('/diag.txt','utf8'))}catch(e){s.writeHead(500);s.end(String(e))}}).listen(8787,'0.0.0.0')"]

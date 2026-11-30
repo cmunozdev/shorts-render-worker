@@ -1,45 +1,30 @@
 #!/bin/bash
-# Captura de diagnóstico del paso de git fallido. Todo va a /diag.txt
 exec > /diag.txt 2>&1
 set -x
-echo "=== uname / recursos ==="
-uname -a; nproc; free -m; df -h / /tmp /app 2>&1
-echo
-echo "=== fecha ==="
-date -u
-echo
-echo "=== git version ==="
-git --version
-echo
-echo "=== ls-remote (refs) ==="
-git ls-remote https://github.com/kaomei/stickman-video-director.git 2>&1 | head -20
-echo "LSREMOTE_EXIT=$?"
-echo
-echo "=== fetch exacto del Dockerfile (SHA + filter) ==="
 SKILL_REF=0aea50274be6cb2b799a3a4e28ba7c680b8d8d8a
+echo "=== A) existe /app? ==="
+ls -ld /app; echo "APP_LS_EXIT=$?"
+echo
+echo "=== B) fetch+checkout ==="
 rm -rf /tmp/skill-src
-git init -q /tmp/skill-src; echo "INIT_EXIT=$?"
+git init -q /tmp/skill-src
 cd /tmp/skill-src || exit 9
 git remote add origin https://github.com/kaomei/stickman-video-director.git
 git config core.sparseCheckout true
 echo "skills/" > .git/info/sparse-checkout
-time git fetch --depth 1 --filter=blob:none origin "$SKILL_REF"
-echo "FETCH_EXIT=$?"
+git fetch --depth 1 --filter=blob:none origin "$SKILL_REF" >/dev/null 2>&1; echo "FETCH_EXIT=$?"
+git checkout -q FETCH_HEAD 2>&1; echo "CHECKOUT_EXIT=$?"
 echo
-echo "=== checkout ==="
-time git checkout -q FETCH_HEAD
-echo "CHECKOUT_EXIT=$?"
+echo "=== C) cp EXACTAMENTE como el Dockerfile (sin mkdir) ==="
+cp -r skills/directing-stickman-videos /app/skill 2>&1; echo "CP_SIN_MKDIR_EXIT=$?"
+ls -ld /app /app/skill 2>&1
 echo
-echo "=== contenido ==="
-ls -la /tmp/skill-src 2>&1
-ls -la /tmp/skill-src/skills 2>&1 | head
-du -sh /tmp/skill-src 2>&1
-echo
-echo "=== cp ==="
+echo "=== D) cp con mkdir -p /app ==="
 mkdir -p /app
-cp -r skills/directing-stickman-videos /app/skill 2>&1
-echo "CP_EXIT=$?"
+cp -r skills/directing-stickman-videos /app/skill 2>&1; echo "CP_CON_MKDIR_EXIT=$?"
 du -sh /app/skill 2>&1
-ls -la /app/skill 2>&1 | head -20
 echo
-echo "=== fin ==="
+echo "=== E) npm ci en la skill ==="
+cd /app/skill && time npm ci --omit=dev --no-audit --no-fund 2>&1 | tail -25; echo "NPM_EXIT=$?"
+du -sh /app/skill/node_modules 2>&1
+echo "=== FIN ==="

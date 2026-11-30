@@ -174,6 +174,8 @@ function tokenMatches(expected, received) {
 
 export async function startServer({port, host = '0.0.0.0', workDir, jobsLimit = 3, workersPerJob = 1, crf = '20', preset = 'fast', skillRoot, renderJob, collectChecks, token, maxUploadMb = 512, maxUncompressedMb = 4096, log = console.log}) {
   const tokenValue = typeof token === 'string' && token.trim() ? token.trim() : '';
+  const uploadLimitMb = Number(maxUploadMb) > 0 ? Number(maxUploadMb) : 512;
+  const uncompressedLimitMb = Number(maxUncompressedMb) > 0 ? Number(maxUncompressedMb) : 4096;
   const queue = [];
   const jobs = new Map();
   let running = 0;
@@ -299,7 +301,7 @@ export async function startServer({port, host = '0.0.0.0', workDir, jobsLimit = 
   };
 
   const createJob = async (req, res) => {
-    const limit = maxUploadMb * 1024 * 1024;
+    const limit = uploadLimitMb * 1024 * 1024;
     const body = await readBody(req, limit);
     if (!body.length) throw new HttpError(400, 'Empty body');
     const zip = uploadedZip(req.headers['content-type'] || '', body);
@@ -311,7 +313,7 @@ export async function startServer({port, host = '0.0.0.0', workDir, jobsLimit = 
     let projectFile;
     let extracted;
     try {
-      extracted = extractZip(zip, path.join(directory, 'project'), maxUncompressedMb * 1024 * 1024);
+      extracted = extractZip(zip, path.join(directory, 'project'), uncompressedLimitMb * 1024 * 1024);
       projectFile = findProjectFile(path.join(directory, 'project'));
     } catch (error) {
       try { fs.rmSync(directory, {recursive: true, force: true}); } catch { /* ignore */ }
@@ -412,7 +414,7 @@ export async function startServer({port, host = '0.0.0.0', workDir, jobsLimit = 
       const status = error.status || 500;
       if (!res.headersSent) sendJson(res, status, {error: error.message});
       else res.destroy();
-      if (status >= 500) log(`[serve] ${req.method} ${pathname}: ${error.stack || error.message}`);
+      if (!(error instanceof HttpError)) log(`[serve] ${req.method} ${pathname}: ${error.stack || error.message}`);
     } finally {
       log(`[serve] ${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms`);
     }

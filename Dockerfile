@@ -1,8 +1,7 @@
 # syntax=docker/dockerfile:1.6
-# Build context is prepared by build-image.sh: it contains ./skill and ./worker.
-# Official Playwright image: Chromium + all its OS libraries are baked in,
-# which removes the flakiest build step (apt + browser download).
-FROM mcr.microsoft.com/playwright:v1.49.0-jammy
+# Self-contained image: clones the public B2 skill at a pinned commit and copies
+# this worker repository. Build with: ./build-image.sh
+FROM node:22-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
@@ -24,16 +23,25 @@ RUN apt-get update \
     fonts-dejavu-core fonts-noto-core \
  && rm -rf /var/lib/apt/lists/*
 
-# Self-contained: fetch the B2 skill (MIT, public) with a sparse clone.
-RUN git clone --depth 1 --filter=blob:none --sparse \
-      https://github.com/kaomei/stickman-video-director.git /tmp/skill-src \
+# Chromium + its shared libraries are baked into the image so runtime is offline.
+RUN npx --yes playwright@1.49.0 install --with-deps chromium \
+ && chmod -R a+rX /ms-playwright \
+ && rm -rf /root/.npm /root/.cache
+
+# Self-contained: fetch the public B2 skill (MIT) at a pinned commit.
+ARG SKILL_REF=0aea50274be6cb2b799a3a4e28ba7c680b8d8d8a
+RUN git init -q /tmp/skill-src \
  && cd /tmp/skill-src \
- && git sparse-checkout set skills \
+ && git remote add origin https://github.com/kaomei/stickman-video-director.git \
+ && git config core.sparseCheckout true \
+ && echo "skills/" > .git/info/sparse-checkout \
+ && git fetch --depth 1 --filter=blob:none origin "$SKILL_REF" \
+ && git checkout -q FETCH_HEAD \
  && cp -r skills/directing-stickman-videos /app/skill \
  && rm -rf /tmp/skill-src
 
 WORKDIR /app/skill
-RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # Worker code lives at the root of this repository.
 COPY . /app/worker/
@@ -47,10 +55,11 @@ RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin worker \
 USER worker
 
 VOLUME ["/data/inbox", "/data/outbox", "/data/work"]
+EXPOSE 8787
 WORKDIR /app/worker
 
-HEALTHCHECK --interval=5m --timeout=30s --start-period=20s \
-  CMD node /app/worker/worker.mjs doctor >/dev/null 2>&1 || exit 1
+HEALTHCHECK --interval=2m --timeout=15s --start-period=30s \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["node", "/app/worker/worker.mjs"]
 CMD ["serve", "--port", "8787"]

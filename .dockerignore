@@ -1,7 +1,11 @@
-skill/node_modules
-skill/.git
-worker/fixtures
-worker/out-test
-worker/work
+.git
+.gitignore
+node_modules
+work
+out-test
+fixtures
+.build
+**/*.mp4
+**/*.zip
 **/*.log
 **/.DS_Store

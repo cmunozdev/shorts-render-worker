@@ -486,14 +486,14 @@ async function main() {
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be 1..65535');
     const jobsLimit = Number(option('--jobs', process.env.JOBS || 3));
     if (!Number.isInteger(jobsLimit) || jobsLimit < 1) throw new Error('--jobs must be >= 1');
-    const perJob = Number(option('--workers-per-job', process.env.WORKERS_PER_JOB || 0)) || Math.max(1, Math.floor(settings.workers / jobsLimit));
+    const perJob = Number(option('--workers-per-job', process.env.WORKERS_PER_JOB || 0)) || Math.max(1, Math.floor(workers / jobsLimit));
     const {startServer} = await import('./http-server.mjs');
     await startServer({
       port,
       host: option('--host', process.env.HOST || '0.0.0.0'),
       workDir: WORK,
       jobsLimit,
-      workersPerJob: Math.min(perJob, settings.workers),
+      workersPerJob: Math.min(perJob, workers),
       crf,
       preset,
       skillRoot,

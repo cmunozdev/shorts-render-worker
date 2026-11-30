@@ -1,3 +1,5 @@
 FROM mcr.microsoft.com/playwright:v1.49.0-jammy
-RUN dd if=/dev/zero of=/tmp/fill bs=1M count=2048 status=none && ls -l /tmp/fill && rm -f /tmp/fill
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 https://github.com/kaomei/stickman-video-director.git /tmp/s \
+ && du -sh /tmp/s && rm -rf /tmp/s
 CMD ["sleep","infinity"]
